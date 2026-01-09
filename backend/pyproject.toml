@@ -1,0 +1,15 @@
+[project]
+name = "django-evalution"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "certifi>=2026.1.4",
+    "django>=6.0.1",
+    "django-filter>=25.2",
+    "djangorestframework-simplejwt>=5.5.1",
+    "drf-spectacular>=0.29.0",
+    "psycopg2-binary>=2.9.11",
+    "pytz>=2025.2",
+]
