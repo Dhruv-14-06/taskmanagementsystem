@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
+import VerifyEmailPage from './pages/VerifyEmailPage';
 import Dashboard from './pages/Dashboard';
 import AnalyticsPage from './pages/AnalyticsPage';
 import SessionsPage from './pages/SessionsPage';
@@ -14,6 +15,7 @@ const App: React.FC = () => {
       {/* Public Routes */}
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/email-verify" element={<VerifyEmailPage />} />
       <Route path="/unauthorized" element={<Unauthorized />} />
 
       {/* Protected Routes */}
@@ -48,7 +50,7 @@ const App: React.FC = () => {
       <Route
         path="/manager-only"
         element={
-          <ProtectedRoute allowedRoles={['Manager']}>
+          <ProtectedRoute allowedRoles={['MANAGER']}>
             <div style={{ padding: '2rem' }}>
               <h1>Manager Only Area</h1>
             </div>

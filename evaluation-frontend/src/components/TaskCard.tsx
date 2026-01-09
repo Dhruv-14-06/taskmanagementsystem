@@ -4,18 +4,21 @@ import {
     Clock,
     MessageSquare,
     Paperclip,
-    TrendingUp
+    TrendingUp,
+    CheckCircle
 } from 'lucide-react';
 import { formatDistanceToNow, isPast, differenceInHours } from 'date-fns';
 
 interface TaskCardProps {
     task: Task;
-    onClick?: () => void;
+    onEdit: (task: Task) => void;
+    onComplete: (task: Task) => void;
+    isReadOnly?: boolean;
 }
 
-export const TaskCard: React.FC<TaskCardProps> = ({ task, onClick }) => {
-    const isOverdue = isPast(new Date(task.deadline)) && task.status !== 'completed';
-    const hoursRemaining = differenceInHours(new Date(task.deadline), new Date());
+export const TaskCard: React.FC<TaskCardProps> = ({ task, onEdit, onComplete, isReadOnly }) => {
+    const isOverdue = task.deadline ? isPast(new Date(task.deadline)) && task.status !== 'completed' : false;
+    const hoursRemaining = task.deadline ? differenceInHours(new Date(task.deadline), new Date()) : 999;
     const isUrgent = hoursRemaining <= 24 && hoursRemaining > 0;
 
     const getPriorityColor = () => {
@@ -32,16 +35,30 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, onClick }) => {
     };
 
     return (
-        <div className="task-card glass-card" onClick={onClick}>
+        <div
+            className="task-card glass-card"
+            onClick={() => !isReadOnly && onEdit(task)}
+            style={{ cursor: isReadOnly ? 'default' : 'pointer' }}
+        >
             <div className="task-card-header">
                 <span className={`priority-badge ${getPriorityColor()}`}>
-                    {task.is_escalated && <TrendingUp size={12} style={{ marginRight: '0.25rem' }} />}
+                    {task.priority_escalated && <TrendingUp size={12} style={{ marginRight: '0.25rem' }} />}
                     {task.priority.toUpperCase()}
                 </span>
                 <div className="task-assigned">
-                    <div className="mini-avatar" title={task.assigned_to.username}>
-                        {task.assigned_to.username.charAt(0).toUpperCase()}
+                    <div className="mini-avatar" title={task.assigned_to}>
+                        {task.assigned_to.charAt(0).toUpperCase()}
                     </div>
+                    {!isReadOnly && task.status !== 'completed' && (
+                        <button
+                            className="complete-btn"
+                            onClick={(e) => { e.stopPropagation(); onComplete(task); }}
+                            title="Complete Task"
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--accent)', marginLeft: '0.5rem', padding: 0 }}
+                        >
+                            <CheckCircle size={14} />
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -50,7 +67,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, onClick }) => {
 
             <div className="task-tags">
                 {task.tags.map(tag => (
-                    <span key={tag.id} className="tag" style={{ borderLeftColor: tag.color }}>
+                    <span key={tag.id} className="tag">
                         {tag.name}
                     </span>
                 ))}
@@ -60,7 +77,9 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, onClick }) => {
                 <div className={`task-deadline ${isOverdue ? 'overdue' : isUrgent ? 'urgent' : ''}`}>
                     <Clock size={14} />
                     <span>
-                        {isOverdue ? 'Overdue' : formatDistanceToNow(new Date(task.deadline), { addSuffix: true })}
+                        {task.deadline
+                            ? (isOverdue ? 'Overdue' : formatDistanceToNow(new Date(task.deadline), { addSuffix: true }))
+                            : 'No deadline'}
                     </span>
                 </div>
 
@@ -69,6 +88,6 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, onClick }) => {
                     <span className="stat"><MessageSquare size={14} /> 5</span>
                 </div>
             </div>
-        </div>
+        </div >
     );
 };

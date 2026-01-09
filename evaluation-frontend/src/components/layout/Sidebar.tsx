@@ -2,30 +2,30 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
     LayoutDashboard,
-    CheckSquare,
     BarChart3,
     LogOut,
     Users,
     ShieldCheck,
-    Shield
+    Sun,
+    Moon
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 
 export const Sidebar: React.FC = () => {
     const { user, logout } = useAuth();
+    const { theme, toggleTheme } = useTheme();
 
     const navItems = [
         { icon: <LayoutDashboard size={20} />, label: 'Dashboard', path: '/' },
-        { icon: <CheckSquare size={20} />, label: 'Tasks', path: '/tasks' },
         { icon: <BarChart3 size={20} />, label: 'Analytics', path: '/analytics' },
-        { icon: <Shield size={20} />, label: 'Security', path: '/sessions' },
     ];
 
-    if (user?.role === 'Manager') {
+    if (user?.role === 'MANAGER') {
         navItems.push({ icon: <Users size={20} />, label: 'Team', path: '/team' });
     }
 
-    if (user?.role === 'Auditor') {
+    if (user?.role === 'AUDITOR') {
         navItems.push({ icon: <ShieldCheck size={20} />, label: 'Audit Logs', path: '/audit' });
     }
 
@@ -49,6 +49,25 @@ export const Sidebar: React.FC = () => {
             </nav>
 
             <div className="sidebar-footer">
+                <div style={{ marginBottom: '1rem', display: 'flex', justifyContent: 'center' }}>
+                    <button
+                        onClick={toggleTheme}
+                        className="glass"
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.5rem',
+                            padding: '0.5rem 1rem',
+                            color: 'var(--text-primary)',
+                            width: '100%',
+                            justifyContent: 'center'
+                        }}
+                    >
+                        {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+                        <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
+                    </button>
+                </div>
+
                 <div className="user-info">
                     <div className="avatar">{user?.username.charAt(0).toUpperCase()}</div>
                     <div className="details">

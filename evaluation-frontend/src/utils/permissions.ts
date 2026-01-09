@@ -5,13 +5,13 @@ export const hasUpdatePermission = (user: User | null, task?: Task): { allowed: 
     if (!user) return { allowed: false, reason: 'Not authenticated' };
 
     // Managers can always update
-    if (user.role === 'Manager') return { allowed: true };
+    if (user.role === 'MANAGER') return { allowed: true };
 
     // Auditors can never update
-    if (user.role === 'Auditor') return { allowed: false, reason: 'Auditors have read-only access' };
+    if (user.role === 'AUDITOR') return { allowed: false, reason: 'Auditors have read-only access' };
 
     // Developers logic
-    if (user.role === 'Developer') {
+    if (user.role === 'DEVELOPER') {
         // Critical tasks can be updated anytime
         if (task?.priority === 'critical') return { allowed: true };
 

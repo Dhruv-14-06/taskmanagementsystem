@@ -2,34 +2,26 @@ export type TaskStatus = 'pending' | 'in_progress' | 'blocked' | 'completed';
 export type TaskPriority = 'low' | 'medium' | 'high' | 'critical';
 
 export interface TaskTag {
-    id: string;
+    id: number;
     name: string;
-    color: string;
 }
 
 export interface Task {
-    id: string;
+    id: number;
     title: string;
-    description: string;
+    description?: string;
     status: TaskStatus;
     priority: TaskPriority;
-    assigned_to: {
-        id: string;
-        username: string;
-        email: string;
-    };
-    created_by: {
-        id: string;
-        username: string;
-    };
-    parent_task: string | null;
-    estimated_hours: number;
-    actual_hours: number;
-    deadline: string;
+    assigned_to: string; // Username string, not object
+    created_by: string; // Username string, not object
+    parent_task: number | null;
+    estimated_hours: string; // Backend returns as decimal string
+    actual_hours: string | null;
+    deadline: string | null;
     tags: TaskTag[];
-    is_escalated: boolean; // Flag for auto-escalation
+    priority_escalated: boolean; // Changed from is_escalated
     created_at: string;
-    updated_at: string;
+    updated_at?: string;
 }
 
 export interface TaskHistory {

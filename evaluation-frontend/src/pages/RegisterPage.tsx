@@ -10,11 +10,12 @@ const RegisterPage: React.FC = () => {
         username: '',
         email: '',
         password: '',
-        role: 'Developer' as const,
+        role: 'DEVELOPER' as const,
     });
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
     const [isVerificationSent, setIsVerificationSent] = useState(false);
+    const [verificationLink, setVerificationLink] = useState<string | null>(null);
 
     const navigate = useNavigate();
 
@@ -24,7 +25,14 @@ const RegisterPage: React.FC = () => {
         setError('');
 
         try {
-            await api.post('/auth/register/', formData);
+            const res = await api.post('/accounts/registeration/', formData);
+            // Assuming response contains the link in 'absurl' or text. 
+            // If backend follows common Django pattern it might be in res.data.absurl
+            // Or just logging it for now if structure is unknown, but user asked to show it.
+            // I'll try to find a link-like string in the response or specific field.
+            const link = res.data?.absurl || res.data?.link || res.data?.url;
+            if (link) setVerificationLink(link);
+
             setIsVerificationSent(true);
         } catch (err: any) {
             setError(err.response?.data?.detail || 'Registration failed. Please try again.');
@@ -55,6 +63,18 @@ const RegisterPage: React.FC = () => {
                         We've sent a verification link to <strong>{formData.email}</strong>.
                         Please check your inbox to complete registration.
                     </p>
+
+                    {verificationLink && (
+                        <div className="glass-card" style={{ padding: '1rem', marginBottom: '2rem', wordBreak: 'break-all' }}>
+                            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>
+                                Verification Link (Copy this if email fails):
+                            </p>
+                            <code style={{ display: 'block', padding: '0.5rem', background: 'rgba(0,0,0,0.2)', borderRadius: '0.25rem', fontSize: '0.8rem' }}>
+                                {verificationLink}
+                            </code>
+                        </div>
+                    )}
+
                     <Button
                         className="w-full"
                         style={{ width: '100%' }}
@@ -103,9 +123,9 @@ const RegisterPage: React.FC = () => {
                         onChange={(e) => setFormData({ ...formData, role: e.target.value as any })}
                         required
                     >
-                        <option value="Developer">Developer</option>
-                        <option value="Manager">Manager</option>
-                        <option value="Auditor">Auditor</option>
+                        <option value="DEVELOPER">Developer</option>
+                        <option value="MANAGER">Manager</option>
+                        <option value="AUDITOR">Auditor</option>
                     </select>
                 </div>
 

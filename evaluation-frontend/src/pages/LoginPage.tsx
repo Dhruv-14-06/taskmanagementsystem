@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { LogIn } from 'lucide-react';
 
 const LoginPage: React.FC = () => {
-    const [email, setEmail] = useState('');
+    const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
@@ -20,7 +20,7 @@ const LoginPage: React.FC = () => {
         setError('');
 
         try {
-            await login({ email, password });
+            await login({ username, password });
             navigate('/');
         } catch (err: any) {
             setError(err.response?.data?.detail || 'Failed to login. Please check your credentials.');
@@ -33,11 +33,11 @@ const LoginPage: React.FC = () => {
         <AuthLayout>
             <form onSubmit={handleSubmit}>
                 <Input
-                    label="Email Address"
-                    type="email"
-                    placeholder="name@company.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    label="Username"
+                    type="text"
+                    placeholder="Enter your username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
                     required
                 />
                 <Input

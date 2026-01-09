@@ -1,12 +1,12 @@
-export type UserRole = 'Manager' | 'Developer' | 'Auditor';
+export type UserRole = 'MANAGER' | 'DEVELOPER' | 'AUDITOR';
 
 export interface User {
-    id: string;
-    email: string;
+    id?: string;
+    email?: string;
     username: string;
     role: UserRole;
-    timezone: string;
-    is_verified: boolean;
+    timezone?: string;
+    is_verified?: boolean;
 }
 
 export interface AuthState {
@@ -26,5 +26,5 @@ export interface SessionInfo {
 export interface LoginResponse {
     access: string;
     refresh: string;
-    user: User;
+    role: UserRole;
 }

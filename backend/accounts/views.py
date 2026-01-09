@@ -10,7 +10,11 @@ from django.core.mail import send_mail
 from django.conf import settings
 from .models import EmailVerificationToken,UserSession
 from rest_framework_simplejwt.views import TokenRefreshView
-
+from .serializers import UserListSerializer
+from .permissions import IsManager
+from rest_framework.generics import ListAPIView
+from rest_framework.permissions import IsAuthenticated
+from .models import User
 
 
 
@@ -33,24 +37,25 @@ class RegisterView(GenericAPIView):
                 f"http://127.0.0.1:8000/api/accounts/verify-email/{token_obj.token}/"
             )
 
-            send_mail(
-                subject="Verify your email address",
-                message=f"""
-            Hi {user.username},
+            # send_mail(
+            #     subject="Verify your email address",
+            #     message=f"""
+            # Hi {user.username},
 
-            Please verify your email by clicking the link below:
+            # Please verify your email by clicking the link below:
 
-            {verification_link}
+            # {verification_link}
 
-            If you did not register, ignore this email.
-            """,
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[user.email],
-            )
+            # If you did not register, ignore this email.
+            # """,
+            #     from_email=settings.DEFAULT_FROM_EMAIL,
+            #     recipient_list=[user.email],
+            # )
             return Response(
                 {
                     "message": "User registered successfully",
-                    "note": "Verification email sent"
+                    "note": "Verification email sent",
+                    "link":f"http://127.0.0.1:8000/api/accounts/verify-email/{token_obj.token}/"
                 },
                 status=status.HTTP_201_CREATED,
             )
@@ -137,3 +142,17 @@ class RefreshTokenView(TokenRefreshView):
 
         response.data["access"] = str(access)
         return response
+
+class MeView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        serializer = UserMeSerializer(request.user)
+        return Response(serializer.data)
+
+class UserListView(ListAPIView):
+    serializer_class = UserListSerializer
+    permission_classes = [IsManager]
+
+    def get_queryset(self):
+        return User.objects.exclude(role="AUDITOR")

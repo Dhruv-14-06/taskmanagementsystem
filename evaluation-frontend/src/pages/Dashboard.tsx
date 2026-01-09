@@ -7,66 +7,33 @@ import { Button } from '../components/ui';
 import { Plus, LayoutGrid, GitGraph, Kanban } from 'lucide-react';
 import api from '../api/axios';
 import { BulkUpdateModal } from '../components/BulkUpdateModal';
+import { CreateTaskModal } from '../components/CreateTaskModal';
+import { TaskCompletionModal } from '../components/TaskCompletionModal';
 import { TaskGraph } from '../components/TaskGraph';
 import { hasUpdatePermission } from '../utils/permissions';
 import { useAuth } from '../context/AuthContext';
 
-// Mock data for initial development
-const MOCK_TASKS: Task[] = [
-    {
-        id: '1',
-        title: 'Implement JWT Refresh Token',
-        description: 'Add token rotation logic to the backend auth system.',
-        status: 'in_progress',
-        priority: 'high',
-        assigned_to: { id: 'u1', username: 'dhruv', email: 'dhruv@example.com' },
-        created_by: { id: 'u2', username: 'manager1' },
-        parent_task: null,
-        estimated_hours: 8,
-        actual_hours: 2,
-        deadline: new Date(Date.now() + 86400000).toISOString(), // 24 hours from now
-        tags: [{ id: 't1', name: 'Backend', color: '#6366f1' }],
-        is_escalated: false,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-    },
-    {
-        id: '2',
-        title: 'Design System Documentation',
-        description: 'Document the new CSS variable-based design system.',
-        status: 'pending',
-        priority: 'low',
-        assigned_to: { id: 'u1', username: 'dhruv', email: 'dhruv@example.com' },
-        created_by: { id: 'u2', username: 'manager1' },
-        parent_task: null,
-        estimated_hours: 4,
-        actual_hours: 0,
-        deadline: new Date(Date.now() + 172800000).toISOString(),
-        tags: [{ id: 't2', name: 'Design', color: '#ec4899' }],
-        is_escalated: false,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-    }
-];
 
 const Dashboard: React.FC = () => {
     const { user } = useAuth();
     const queryClient = useQueryClient();
     const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+    const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const [editingTask, setEditingTask] = useState<Task | null>(null);
+    const [completingTask, setCompletingTask] = useState<Task | null>(null);
     const [permissionError, setPermissionError] = useState<string | null>(null);
     const [view, setView] = useState<'board' | 'graph'>('board');
 
-    const { data: tasks = MOCK_TASKS, isLoading } = useQuery({
+    const { data: tasks = [], isLoading, error } = useQuery({
         queryKey: ['tasks'],
         queryFn: async () => {
             const res = await api.get<Task[]>('/tasks/');
             return res.data;
         },
-        initialData: MOCK_TASKS, // Use mock data if API fails or for initial load
     });
 
     const mutation = useMutation({
-        mutationFn: async ({ id, status }: { id: string; status: TaskStatus }) => {
+        mutationFn: async ({ id, status }: { id: number; status: TaskStatus }) => {
             const res = await api.patch(`/tasks/${id}/`, { status });
             return res.data;
         },
@@ -90,7 +57,7 @@ const Dashboard: React.FC = () => {
         },
     });
 
-    const handleStatusChange = (id: string, status: TaskStatus) => {
+    const handleStatusChange = (id: number, status: TaskStatus) => {
         const task = tasks.find(t => t.id === id);
         const permission = hasUpdatePermission(user, task);
 
@@ -100,6 +67,24 @@ const Dashboard: React.FC = () => {
         }
 
         mutation.mutate({ id, status });
+    };
+
+    const handleEditTask = (task: Task) => {
+        setEditingTask(task);
+        setIsCreateModalOpen(true);
+    };
+
+    const handleCloseModal = () => {
+        setIsCreateModalOpen(false);
+        setEditingTask(null);
+    };
+
+    const handleCompleteTask = (task: Task) => {
+        setCompletingTask(task);
+    };
+
+    const handleCloseCompletionModal = () => {
+        setCompletingTask(null);
     };
 
     return (
@@ -144,14 +129,18 @@ const Dashboard: React.FC = () => {
                         </button>
                     </div>
 
-                    <Button variant="secondary" onClick={() => setIsBulkModalOpen(true)}>
-                        <LayoutGrid size={18} />
-                        Bulk Update
-                    </Button>
-                    <Button>
-                        <Plus size={18} />
-                        Create Task
-                    </Button>
+                    {user?.role !== 'AUDITOR' && (
+                        <>
+                            <Button variant="secondary" onClick={() => setIsBulkModalOpen(true)}>
+                                <LayoutGrid size={18} />
+                                Bulk Update
+                            </Button>
+                            <Button onClick={() => setIsCreateModalOpen(true)}>
+                                <Plus size={18} />
+                                Create Task
+                            </Button>
+                        </>
+                    )}
                 </div>
             </div>
 
@@ -165,6 +154,18 @@ const Dashboard: React.FC = () => {
                 </div>
             )}
 
+            <CreateTaskModal
+                isOpen={isCreateModalOpen}
+                onClose={handleCloseModal}
+                task={editingTask}
+            />
+
+            <TaskCompletionModal
+                isOpen={!!completingTask}
+                onClose={handleCloseCompletionModal}
+                task={completingTask}
+            />
+
             {isBulkModalOpen && (
                 <BulkUpdateModal
                     tasks={tasks}
@@ -174,12 +175,40 @@ const Dashboard: React.FC = () => {
                 />
             )}
 
+
             {isLoading ? (
                 <div style={{ display: 'flex', justifyContent: 'center', padding: '4rem' }}>
                     <div className="loader" style={{ width: '3rem', height: '3rem' }} />
                 </div>
+            ) : error ? (
+                <div className="glass-card" style={{ padding: '2rem', textAlign: 'center' }}>
+                    <h3 style={{ color: 'var(--danger)', marginBottom: '1rem' }}>Failed to load tasks</h3>
+                    <p style={{ opacity: 0.8, marginBottom: '1.5rem' }}>
+                        {error instanceof Error ? error.message : 'An error occurred'}
+                    </p>
+                    <Button onClick={() => queryClient.invalidateQueries({ queryKey: ['tasks'] })}>
+                        Retry
+                    </Button>
+                </div>
+            ) : tasks.length === 0 ? (
+                <div className="glass-card" style={{ padding: '3rem', textAlign: 'center' }}>
+                    <h3 style={{ marginBottom: '1rem', opacity: 0.6 }}>No tasks yet</h3>
+                    <p style={{ opacity: 0.5, marginBottom: '1.5rem' }}>
+                        Create your first task to get started
+                    </p>
+                    <Button onClick={() => setIsCreateModalOpen(true)}>
+                        <Plus size={18} />
+                        Create Task
+                    </Button>
+                </div>
             ) : view === 'board' ? (
-                <TaskBoard tasks={tasks} onStatusChange={handleStatusChange} />
+                <TaskBoard
+                    tasks={tasks}
+                    onStatusChange={handleStatusChange}
+                    onEdit={handleEditTask}
+                    onComplete={handleCompleteTask}
+                    isReadOnly={user?.role === 'AUDITOR'}
+                />
             ) : (
                 <TaskGraph tasks={tasks} />
             )}

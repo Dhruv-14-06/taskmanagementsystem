@@ -6,9 +6,12 @@ import { TaskCard } from './TaskCard';
 
 interface SortableTaskProps {
     task: Task;
+    onEdit: (task: Task) => void;
+    onComplete: (task: Task) => void;
+    isReadOnly?: boolean;
 }
 
-export const SortableTask: React.FC<SortableTaskProps> = ({ task }) => {
+export const SortableTask: React.FC<SortableTaskProps> = ({ task, onEdit, onComplete, isReadOnly }) => {
     const {
         attributes,
         listeners,
@@ -16,17 +19,21 @@ export const SortableTask: React.FC<SortableTaskProps> = ({ task }) => {
         transform,
         transition,
         isDragging,
-    } = useSortable({ id: task.id });
+    } = useSortable({
+        id: task.id,
+        data: { task },
+        disabled: isReadOnly
+    });
 
     const style = {
         transform: CSS.Transform.toString(transform),
         transition,
-        opacity: isDragging ? 0.4 : 1,
+        opacity: isDragging ? 0.5 : 1,
     };
 
     return (
         <div ref={setNodeRef} style={style} {...attributes} {...listeners}>
-            <TaskCard task={task} />
+            <TaskCard task={task} onEdit={onEdit} onComplete={onComplete} isReadOnly={isReadOnly} />
         </div>
     );
 };

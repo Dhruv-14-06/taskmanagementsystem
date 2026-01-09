@@ -46,7 +46,7 @@ api.interceptors.response.use(
         }
 
         // Attempt to refresh the token
-        const res = await axios.post(`${API_BASE_URL}/auth/refresh/`, {
+        const res = await axios.post(`${API_BASE_URL}/accounts/token/refresh/`, {
           refresh: refreshToken,
         });
 

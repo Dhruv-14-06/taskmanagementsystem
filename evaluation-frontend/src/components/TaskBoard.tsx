@@ -10,7 +10,8 @@ import {
     type DragStartEvent,
     type DragOverEvent,
     type DragEndEvent,
-    defaultDropAnimationSideEffects
+    defaultDropAnimationSideEffects,
+    useDroppable
 } from '@dnd-kit/core';
 import {
     SortableContext,
@@ -23,7 +24,10 @@ import { SortableTask } from './SortableTask';
 
 interface TaskBoardProps {
     tasks: Task[];
-    onStatusChange: (taskId: string, newStatus: TaskStatus) => void;
+    onStatusChange: (taskId: number, newStatus: TaskStatus) => void;
+    onEdit: (task: Task) => void;
+    onComplete: (task: Task) => void;
+    isReadOnly?: boolean;
 }
 
 const COLUMNS: { id: TaskStatus; label: string }[] = [
@@ -33,7 +37,41 @@ const COLUMNS: { id: TaskStatus; label: string }[] = [
     { id: 'completed', label: 'Completed' },
 ];
 
-export const TaskBoard: React.FC<TaskBoardProps> = ({ tasks, onStatusChange }) => {
+interface TaskColumnProps {
+    column: { id: TaskStatus; label: string };
+    tasks: Task[];
+    onEdit: (task: Task) => void;
+    onComplete: (task: Task) => void;
+    isReadOnly?: boolean;
+}
+
+const TaskColumn: React.FC<TaskColumnProps> = ({ column, tasks, onEdit, onComplete, isReadOnly }) => {
+    const { setNodeRef } = useDroppable({
+        id: column.id,
+        disabled: isReadOnly,
+    });
+
+    return (
+        <div ref={setNodeRef} className="task-column" id={column.id}>
+            <div className="column-header">
+                <h3>{column.label}</h3>
+                <span className="task-count">{tasks.length}</span>
+            </div>
+
+            <SortableContext
+                id={column.id}
+                items={tasks.map((t) => t.id)}
+                strategy={verticalListSortingStrategy}
+            >
+                {tasks.map((task) => (
+                    <SortableTask key={task.id} task={task} onEdit={onEdit} onComplete={onComplete} isReadOnly={isReadOnly} />
+                ))}
+            </SortableContext>
+        </div>
+    );
+};
+
+export const TaskBoard: React.FC<TaskBoardProps> = ({ tasks, onStatusChange, onEdit, onComplete, isReadOnly }) => {
     const [activeTask, setActiveTask] = useState<Task | null>(null);
 
     const sensors = useSensors(
@@ -46,6 +84,11 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({ tasks, onStatusChange }) =
             coordinateGetter: sortableKeyboardCoordinates,
         })
     );
+
+    // If ReadOnly, use empty sensors or just don't pass them? 
+    // DndContext doesn't support disabled prop directly, but passing empty sensors array effectively disables it.
+    // However, keeping sensors but conditionally handling drag start might be better, or just rely on items being disabled.
+    // Actually, disabled items in SortableContext are enough. But let's be safe.
 
     const handleDragStart = (event: DragStartEvent) => {
         const { active } = event;
@@ -63,8 +106,8 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({ tasks, onStatusChange }) =
 
         if (!over) return;
 
-        const activeId = active.id as string;
-        const overId = over.id as string;
+        const activeId = active.id as number;
+        const overId = over.id;
 
         // Check if we dropped over a column
         const column = COLUMNS.find(col => col.id === overId);
@@ -89,28 +132,16 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({ tasks, onStatusChange }) =
             onDragEnd={handleDragEnd}
         >
             <div className="task-board">
-                {COLUMNS.map((column) => {
-                    const columnTasks = tasks.filter((t) => t.status === column.id);
-
-                    return (
-                        <div key={column.id} className="task-column" id={column.id}>
-                            <div className="column-header">
-                                <h3>{column.label}</h3>
-                                <span className="task-count">{columnTasks.length}</span>
-                            </div>
-
-                            <SortableContext
-                                id={column.id}
-                                items={columnTasks.map((t) => t.id)}
-                                strategy={verticalListSortingStrategy}
-                            >
-                                {columnTasks.map((task) => (
-                                    <SortableTask key={task.id} task={task} />
-                                ))}
-                            </SortableContext>
-                        </div>
-                    );
-                })}
+                {COLUMNS.map((column) => (
+                    <TaskColumn
+                        key={column.id}
+                        column={column}
+                        tasks={tasks.filter((t) => t.status === column.id)}
+                        onEdit={onEdit}
+                        onComplete={onComplete}
+                        isReadOnly={isReadOnly}
+                    />
+                ))}
             </div>
 
             <DragOverlay dropAnimation={{
@@ -122,7 +153,7 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({ tasks, onStatusChange }) =
                     },
                 }),
             }}>
-                {activeTask ? <TaskCard task={activeTask} /> : null}
+                {activeTask ? <TaskCard task={activeTask} onEdit={onEdit} onComplete={onComplete} isReadOnly={isReadOnly} /> : null}
             </DragOverlay>
         </DndContext>
     );
