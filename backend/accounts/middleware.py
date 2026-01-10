@@ -48,6 +48,7 @@ class SilentTokenRefreshMiddleware(MiddlewareMixin):
 
             # 📤 Send new access token to client
             response["X-New-Access-Token"] = str(refresh.access_token)
+            response["X-New-Refresh-Token"] = str(refresh)
 
         except Exception:
             pass

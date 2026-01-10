@@ -16,15 +16,37 @@ export const hasUpdatePermission = (user: User | null, task?: Task): { allowed: 
         if (task?.priority === 'critical') return { allowed: true };
 
         const now = new Date();
-        // Use user's timezone if possible, but for mock let's use local
-        const hours = now.getHours();
+        // Explicitly check for IST (India Standard Time) to handle server/UTC differences
+        const timeString = now.toLocaleTimeString('en-US', {
+            hour: '2-digit',
+            hour12: false,
+            timeZone: 'Asia/Kolkata'
+        });
+        const hours = parseInt(timeString, 10);
 
         if (hours < 9 || hours >= 18) {
             return {
                 allowed: false,
-                reason: 'Developers can only update tasks between 9 AM - 6 PM (unless priority is Critical)'
+                reason: `Developers can only update tasks between 9 AM - 6 PM IST. Current IST time is ${hours}:00.`
             };
         }
+    }
+
+    return { allowed: true };
+};
+
+export const hasCreatePermission = (user: User | null): { allowed: boolean; reason?: string } => {
+    if (!user) return { allowed: false, reason: 'Not authenticated' };
+
+    // Managers can always create
+    if (user.role === 'MANAGER') return { allowed: true };
+
+    // Auditors can never create
+    if (user.role === 'AUDITOR') return { allowed: false, reason: 'Auditors have read-only access' };
+
+    // Developers logic
+    if (user.role === 'DEVELOPER') {
+        return { allowed: true };
     }
 
     return { allowed: true };

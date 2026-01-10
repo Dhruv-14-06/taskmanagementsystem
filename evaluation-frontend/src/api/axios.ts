@@ -24,12 +24,26 @@ api.interceptors.request.use(
 // Response Interceptor: Handle automatic token update from headers and 401s
 api.interceptors.response.use(
   (response: AxiosResponse) => {
-    // Requirements: "if a user makes a request in the last 2 minutes of token validity, 
-    // automatically issue a new token in the response header"
-    const newToken = response.headers['x-new-token'] || response.headers['X-New-Token'];
-    if (newToken) {
-      localStorage.setItem('access_token', newToken);
+    // Silent Token Refresh handling
+    const newAccessToken = response.headers['x-new-access-token'] || response.headers['X-New-Access-Token'];
+    const newRefreshToken = response.headers['x-new-refresh-token'] || response.headers['X-New-Refresh-Token'];
+
+    // Fallback for previous header name if still used by some endpoints
+    const fallbackToken = response.headers['x-new-token'] || response.headers['X-New-Token'];
+
+    if (newAccessToken) {
+      localStorage.setItem('access_token', newAccessToken);
+      // Update global defaults for future requests
+      api.defaults.headers.common['Authorization'] = `Bearer ${newAccessToken}`;
+    } else if (fallbackToken) {
+      localStorage.setItem('access_token', fallbackToken);
+      api.defaults.headers.common['Authorization'] = `Bearer ${fallbackToken}`;
     }
+
+    if (newRefreshToken) {
+      localStorage.setItem('refresh_token', newRefreshToken);
+    }
+
     return response;
   },
   async (error) => {
@@ -51,14 +65,22 @@ api.interceptors.response.use(
         });
 
         if (res.status === 200) {
+          console.log(res.data);
+
           const { access, refresh } = res.data;
+
+          // 1. Update localStorage
           localStorage.setItem('access_token', access);
           if (refresh) {
             localStorage.setItem('refresh_token', refresh);
           }
 
-          // Retry the original request with the new token
+          // 2. Set default Authorization header for future requests
+          api.defaults.headers.common['Authorization'] = `Bearer ${access}`;
+
+          // 3. Update original request header
           originalRequest.headers.Authorization = `Bearer ${access}`;
+
           return api(originalRequest);
         }
       } catch (refreshError) {
@@ -71,10 +93,14 @@ api.interceptors.response.use(
       }
     }
 
-    // Handle Rate Limiting headers for Write requests
-    const writeAvailableIn = error.response?.headers['x-write-available-in'];
-    if (error.response?.status === 429 && writeAvailableIn) {
-      console.warn(`Write rate limited. Available in: ${writeAvailableIn} seconds`);
+    // Handle Rate Limiting
+    if (error.response?.status === 429) {
+      const waitTime = error.response.headers['retry-after'] || error.response.headers['x-write-available-in'];
+      const msg = waitTime
+        ? `You are doing that too often. Please wait ${waitTime} seconds.`
+        : 'Too many requests. Please slow down.';
+
+      console.warn('Rate limit exceeded:', msg);
     }
 
     return Promise.reject(error);

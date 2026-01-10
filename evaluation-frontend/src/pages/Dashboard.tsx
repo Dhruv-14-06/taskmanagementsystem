@@ -48,9 +48,17 @@ const Dashboard: React.FC = () => {
 
             return { previousTasks };
         },
-        onError: (err, _newTask, context) => {
+        onError: (err: any, variables, context) => {
             queryClient.setQueryData(['tasks'], context?.previousTasks);
-            console.error('Update failed:', err);
+
+            // If backend error says actual hours are required to complete
+            const errorMsg = err.response?.data?.detail || '';
+            if (variables.status === 'completed' && (errorMsg.includes('actual_hours') || errorMsg.includes('hours'))) {
+                const task = tasks.find(t => t.id === variables.id);
+                if (task) setCompletingTask(task);
+            } else {
+                console.error('Update failed:', err);
+            }
         },
         onSettled: () => {
             queryClient.invalidateQueries({ queryKey: ['tasks'] });
@@ -59,10 +67,17 @@ const Dashboard: React.FC = () => {
 
     const handleStatusChange = (id: number, status: TaskStatus) => {
         const task = tasks.find(t => t.id === id);
-        const permission = hasUpdatePermission(user, task);
+        if (!task) return;
 
+        const permission = hasUpdatePermission(user, task);
         if (!permission.allowed) {
             setPermissionError(permission.reason || 'Permission denied');
+            return;
+        }
+
+        // If status is changed to completed, open completion modal to enter hours
+        if (status === 'completed' && task.status !== 'completed') {
+            handleCompleteTask(task);
             return;
         }
 
@@ -144,15 +159,17 @@ const Dashboard: React.FC = () => {
                 </div>
             </div>
 
-            {permissionError && (
-                <div className="modal-overlay" style={{ zIndex: 1000 }}>
-                    <div className="glass-card p-6" style={{ maxWidth: '400px', textAlign: 'center', padding: '2rem' }}>
-                        <h3 style={{ color: 'var(--danger)', marginBottom: '1rem' }}>Access Restricted</h3>
-                        <p style={{ marginBottom: '1.5rem', opacity: 0.8 }}>{permissionError}</p>
-                        <Button onClick={() => setPermissionError(null)}>Got it</Button>
+            {
+                permissionError && (
+                    <div className="modal-overlay" style={{ zIndex: 1000 }}>
+                        <div className="glass-card p-6" style={{ maxWidth: '400px', textAlign: 'center', padding: '2rem' }}>
+                            <h3 style={{ color: 'var(--danger)', marginBottom: '1rem' }}>Access Restricted</h3>
+                            <p style={{ marginBottom: '1.5rem', opacity: 0.8 }}>{permissionError}</p>
+                            <Button onClick={() => setPermissionError(null)}>Got it</Button>
+                        </div>
                     </div>
-                </div>
-            )}
+                )
+            }
 
             <CreateTaskModal
                 isOpen={isCreateModalOpen}
@@ -166,53 +183,63 @@ const Dashboard: React.FC = () => {
                 task={completingTask}
             />
 
-            {isBulkModalOpen && (
-                <BulkUpdateModal
-                    tasks={tasks}
-                    isOpen={isBulkModalOpen}
-                    onClose={() => setIsBulkModalOpen(false)}
-                    onSuccess={() => queryClient.invalidateQueries({ queryKey: ['tasks'] })}
-                />
-            )}
+            {
+                isBulkModalOpen && (
+                    <BulkUpdateModal
+                        tasks={tasks}
+                        isOpen={isBulkModalOpen}
+                        onClose={() => setIsBulkModalOpen(false)}
+                        onSuccess={() => queryClient.invalidateQueries({ queryKey: ['tasks'] })}
+                    />
+                )
+            }
 
 
-            {isLoading ? (
-                <div style={{ display: 'flex', justifyContent: 'center', padding: '4rem' }}>
-                    <div className="loader" style={{ width: '3rem', height: '3rem' }} />
-                </div>
-            ) : error ? (
-                <div className="glass-card" style={{ padding: '2rem', textAlign: 'center' }}>
-                    <h3 style={{ color: 'var(--danger)', marginBottom: '1rem' }}>Failed to load tasks</h3>
-                    <p style={{ opacity: 0.8, marginBottom: '1.5rem' }}>
-                        {error instanceof Error ? error.message : 'An error occurred'}
-                    </p>
-                    <Button onClick={() => queryClient.invalidateQueries({ queryKey: ['tasks'] })}>
-                        Retry
-                    </Button>
-                </div>
-            ) : tasks.length === 0 ? (
-                <div className="glass-card" style={{ padding: '3rem', textAlign: 'center' }}>
-                    <h3 style={{ marginBottom: '1rem', opacity: 0.6 }}>No tasks yet</h3>
-                    <p style={{ opacity: 0.5, marginBottom: '1.5rem' }}>
-                        Create your first task to get started
-                    </p>
-                    <Button onClick={() => setIsCreateModalOpen(true)}>
-                        <Plus size={18} />
-                        Create Task
-                    </Button>
-                </div>
-            ) : view === 'board' ? (
-                <TaskBoard
-                    tasks={tasks}
-                    onStatusChange={handleStatusChange}
-                    onEdit={handleEditTask}
-                    onComplete={handleCompleteTask}
-                    isReadOnly={user?.role === 'AUDITOR'}
-                />
-            ) : (
-                <TaskGraph tasks={tasks} />
-            )}
-        </DashboardLayout>
+            {
+                isLoading ? (
+                    <div style={{ display: 'flex', justifyContent: 'center', padding: '4rem' }}>
+                        <div className="loader" style={{ width: '3rem', height: '3rem' }} />
+                    </div>
+                ) : error ? (
+                    <div className="glass-card" style={{ padding: '2rem', textAlign: 'center' }}>
+                        <h3 style={{ color: 'var(--danger)', marginBottom: '1rem' }}>
+                            {(error as any).response?.status === 429 ? 'Rate Limit Exceeded' : 'Failed to load tasks'}
+                        </h3>
+                        <p style={{ opacity: 0.8, marginBottom: '1.5rem' }}>
+                            {(error as any).response?.status === 429
+                                ? 'You have too many requests, try again after 1 hour'
+                                : (error instanceof Error ? error.message : 'An error occurred')}
+                        </p>
+                        {(error as any).response?.status !== 429 && (
+                            <Button onClick={() => queryClient.invalidateQueries({ queryKey: ['tasks'] })}>
+                                Retry
+                            </Button>
+                        )}
+                    </div>
+                ) : tasks.length === 0 ? (
+                    <div className="glass-card" style={{ padding: '3rem', textAlign: 'center' }}>
+                        <h3 style={{ marginBottom: '1rem', opacity: 0.6 }}>No tasks yet</h3>
+                        <p style={{ opacity: 0.5, marginBottom: '1.5rem' }}>
+                            Create your first task to get started
+                        </p>
+                        <Button onClick={() => setIsCreateModalOpen(true)}>
+                            <Plus size={18} />
+                            Create Task
+                        </Button>
+                    </div>
+                ) : view === 'board' ? (
+                    <TaskBoard
+                        tasks={tasks}
+                        onStatusChange={handleStatusChange}
+                        onEdit={handleEditTask}
+                        onComplete={handleCompleteTask}
+                        isReadOnly={user?.role === 'AUDITOR'}
+                    />
+                ) : (
+                    <TaskGraph tasks={tasks} />
+                )
+            }
+        </DashboardLayout >
     );
 };
 

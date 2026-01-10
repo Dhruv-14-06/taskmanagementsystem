@@ -1,7 +1,7 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from .serializers import LoginSerializer, RegisterSerializer
+from .serializers import LoginSerializer, RegisterSerializer, UserMeSerializer
 from rest_framework.generics import GenericAPIView
 from rest_framework import status
 from rest_framework.permissions import AllowAny
@@ -15,6 +15,8 @@ from .permissions import IsManager
 from rest_framework.generics import ListAPIView
 from rest_framework.permissions import IsAuthenticated
 from .models import User
+from rest_framework.views import APIView
+from rest_framework import status
 
 
 
@@ -99,10 +101,6 @@ class LoginView(GenericAPIView):
             status=status.HTTP_200_OK,
         )
     
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
-from .models import EmailVerificationToken
 
 class VerifyEmailView(APIView):
     authentication_classes = []

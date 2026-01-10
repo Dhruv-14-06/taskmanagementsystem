@@ -17,14 +17,14 @@ export const BulkUpdateModal: React.FC<BulkUpdateModalProps> = ({
     onClose,
     onSuccess
 }) => {
-    const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    const [selectedIds, setSelectedIds] = useState<number[]>([]);
     const [newStatus, setNewStatus] = useState<TaskStatus>('completed');
     const [error, setError] = useState('');
     const [isLoading, setIsLoading] = useState(false);
 
     if (!isOpen) return null;
 
-    const toggleTask = (id: string) => {
+    const toggleTask = (id: number) => {
         setSelectedIds(prev =>
             prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
         );

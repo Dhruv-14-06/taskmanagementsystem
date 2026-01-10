@@ -36,27 +36,43 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ isOpen, onClos
             const res = await api.get<User[]>('/accounts/users/');
             return res.data;
         },
-        enabled: isOpen,
+        enabled: isOpen && user?.role !== 'DEVELOPER',
     });
 
-    // Populate form data when task prop changes
+    // Populate form data when task prop changes (EDIT MODE)
     useEffect(() => {
         if (task && isOpen) {
-            // Find user ID from username
-            const assignedUser = users.find(u => u.username === task.assigned_to);
+            // Find user ID from username - tricky if users list is empty for devs
+            // But if editing, task.assigned_to is a username string based on current backend? 
+            // Actually API likely returns ID or username. Previous code assumed username.
+            // If Developer, we assume it's them or we just keep what's there?
+            // Let's rely on finding user if we can, or fallback to current user if developer.
+
+            let assignedId: string | number = '';
+
+            if (user?.role === 'DEVELOPER') {
+                assignedId = user.id!;
+            } else {
+                const assignedUser = users.find(u => u.username === task.assigned_to);
+                assignedId = assignedUser ? assignedUser.id! : '';
+            }
 
             setFormData({
                 title: task.title,
                 description: task.description || '',
                 priority: task.priority,
                 estimated_hours: task.estimated_hours,
-                deadline: task.deadline ? task.deadline.slice(0, 16) : '', // Format for datetime-local
+                deadline: task.deadline ? task.deadline.slice(0, 16) : '',
                 tags: task.tags.map(t => t.id),
-                assigned_to: assignedUser ? assignedUser.id! : '',
+                assigned_to: assignedId,
                 parent_task: task.parent_task || '',
             });
-        } else if (!task && isOpen) {
-            // Reset form for create mode
+        }
+    }, [task, isOpen, users, user]);
+
+    // Reset form when modal opens in CREATE MODE & Auto-assign for Devs
+    useEffect(() => {
+        if (!task && isOpen) {
             setFormData({
                 title: '',
                 description: '',
@@ -64,11 +80,11 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ isOpen, onClos
                 estimated_hours: '',
                 deadline: '',
                 tags: [],
-                assigned_to: '',
+                assigned_to: user?.role === 'DEVELOPER' && user.id ? user.id : '',
                 parent_task: '',
             });
         }
-    }, [task, isOpen, users]); // Depend on users to map assigned_to correctly
+    }, [isOpen, task, user]); // Removed 'users' dependency to prevent reset on fetch
 
     // Fetch Tasks for Parent selection
     const { data: existingTasks = [] } = useQuery({
@@ -80,32 +96,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ isOpen, onClos
         enabled: isOpen,
     });
 
-    // Fetch Profile to better handle default assignment (Only for Create Mode)
-    useEffect(() => {
-        const fetchProfile = async () => {
-            if (isOpen && !task && !formData.assigned_to) { // Only fetch if NOT editing
-                try {
-                    // Start: Developer Auto-assign Logic
-                    if (user?.role === 'DEVELOPER') {
-                        setFormData(prev => ({ ...prev, assigned_to: user.id! }));
-                        return;
-                    }
-                    // End: Developer Auto-assign Logic
-
-                    const res = await api.get<User>('/accounts/me/');
-                    if (res.data?.id) {
-                        setFormData(prev => ({ ...prev, assigned_to: res.data.id! }));
-                    } else if (user?.id) {
-                        setFormData(prev => ({ ...prev, assigned_to: user.id! }));
-                    }
-                } catch (e) {
-                    console.error("Failed to fetch profile", e);
-                    if (user?.id) setFormData(prev => ({ ...prev, assigned_to: user.id! }));
-                }
-            }
-        };
-        fetchProfile();
-    }, [isOpen, user, task, formData.assigned_to]); // Added task to dependency
+    // Auto-assign logic removed to standardize behavior for all users
 
     const developers = users.filter(u => u.role === 'DEVELOPER' || u.role === 'MANAGER');
 
@@ -204,7 +195,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ isOpen, onClos
                             <div className="input-wrapper">
                                 <UserIcon size={18} className="input-icon" />
                                 {user?.role === 'DEVELOPER' ? (
-                                    <div className="input-field with-icon" style={{ display: 'flex', alignItems: 'center', opacity: 0.7 }}>
+                                    <div className="input-field with-icon" style={{ display: 'flex', alignItems: 'center', opacity: 0.7, backgroundColor: 'rgba(255, 255, 255, 0.05)' }}>
                                         {user.username} (You)
                                     </div>
                                 ) : (
